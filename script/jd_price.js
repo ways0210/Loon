@@ -1,5 +1,5 @@
 /*
-# 2026-12-01
+# 2026-1201
 # 京东比价(弹窗通知版)
 #适用于京东App版本V13.8.2
 # 脚本修改来源 https://github.com/githubdulong/Script/blob/master/jd_price.js
@@ -305,28 +305,63 @@ const request_history_price = (id) => {
 
 
 (async () => {
-  try {
-    let id = match[1]
-    let data = await request_history_price(id)
-    if (data) {
-        if (data.ok === 1) {
-            data = data.result
-            const detail = priceSummary(data);
-            const lower = lowerMsgs(data)
-            const tip = data.priceRemark.Tip + "(仅供参考)";
-            const message =  `${lower} ${tip}`;
-            $.msg(data.trendData.title, message, detail)
-        } else if (data.ok === 0 && data.msg.length > 0) {
-            const message = "慢慢买提示您：" + data?.msg;
-            $.msg('比价结果', '', message)
+    try {
+        $.log("[比价调试] 开始处理历史价格数据");
+
+        let id = match[1];
+        let data = await request_history_price(id);
+
+        $.log("[比价调试] 历史价格数据已返回");
+        $.log("[比价调试] 数据状态：" + (data ? data.ok : "无数据"));
+
+        if (data) {
+            if (data.ok === 1) {
+                $.log("[比价调试] 开始解析价格结果");
+
+                data = data.result;
+
+                if (!data) {
+                    throw new Error("历史价格 result 为空");
+                }
+
+                $.log("[比价调试] 开始生成价格摘要");
+                const detail = priceSummary(data);
+
+                $.log("[比价调试] 价格摘要生成成功");
+                const lower = lowerMsgs(data);
+
+                $.log("[比价调试] 历史低价信息生成成功");
+
+                const tip = (data.priceRemark?.Tip || "") + "(仅供参考)";
+                const message = `${lower} ${tip}`;
+
+                $.log("[比价调试] 准备显示比价弹窗");
+                $.msg(data.trendData?.title || "京东比价", message, detail);
+
+                $.log("[比价调试] 弹窗调用完成");
+
+            } else if (data.ok === 0 && data.msg) {
+                $.log("[比价调试] 慢慢买返回提示：" + data.msg);
+
+                const message = "慢慢买提示您：" + data.msg;
+                $.msg("比价结果", "", message);
+
+                $.log("[比价调试] 提示弹窗调用完成");
+            } else {
+                $.log("[比价调试] 未识别的数据状态：" + data.ok);
+            }
+        } else {
+            $.log("[比价调试] 历史价格接口没有返回数据");
         }
 
+    } catch (e) {
+        $.log("[比价调试] 处理异常：" + String(e));
+        $.log("[比价调试] 异常堆栈：" + (e.stack || "无"));
+    } finally {
+        $.log("[比价调试] 准备释放京东请求");
+        $done({});
+        $.log("[比价调试] 京东请求已释放");
     }
-    $done({});     
-} catch (e) {
-  $log(e);
-  $done({});
-}
 })();
 
 
