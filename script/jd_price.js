@@ -1,5 +1,5 @@
 /*
-# 2026-1211
+# 2026-12110
 # 京东比价(弹窗通知版)
 #适用于京东App版本V13.8.2
 # 脚本修改来源 https://github.com/githubdulong/Script/blob/master/jd_price.js
