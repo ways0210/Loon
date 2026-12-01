@@ -1,16 +1,13 @@
 /*
-# 2026-12112
+# 2026-12-01
+# 修复失效  
+# 目前支持 京东App 16.1.90 最新版
+# 使用方法和原来一样
 # 京东比价(弹窗通知版)
-#适用于京东App版本V13.8.2
+#
 # 脚本修改来源 https://github.com/githubdulong/Script/blob/master/jd_price.js
 # 脚本修改来源 https://raw.githubusercontent.com/wf021325/qx/master/js/jd_price.js
 
-# 1. 修复比价接口
-# 2. 之前只能QX，Surge，更换为Env,兼容Loon等，仅测试QX
-# 3. 使用水君@srlihg提供的方法
-# 4. 点击商品详情页，详情页图片加载会触发脚本
-# 04-10 更新 抄袭灰佬比价接口
-# 04-18 更新 抄袭灰佬获取token
 
 [rewrite_local]
 http-request ^https:\/\/in\.m\.jd\.com\/product\/graphext\/\d+\.html script-path=https://raw.githubusercontent.com/mw418/Loon/main/script/jd_price.js, timeout=60, tag=京东比价
