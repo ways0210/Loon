@@ -1,5 +1,5 @@
 /*
-# 2026-1201
+# 2026-1211
 # 京东比价(弹窗通知版)
 #适用于京东App版本V13.8.2
 # 脚本修改来源 https://github.com/githubdulong/Script/blob/master/jd_price.js
@@ -158,32 +158,41 @@ function priceSummary(data) {
     return summary;
 }
 
+
 function historySummary(result) {
-  const toDate = (t = Date.now()) => {
-    const d = new Date(t - new Date().getTimezoneOffset() * 60000);
-    return d.toISOString().split("T")[0];
-  };
+    const toDate = (t = Date.now()) => {
+        const d = new Date(t - new Date().getTimezoneOffset() * 60000);
+        return d.toISOString().split("T")[0];
+    };
 
-  const getJdData = (data) => {
-    return data.flatMap(({ Name, Difference, Price, Date }) => {
-      const re = /历史最高|常购价/;
-      if (re.test(Name)) return [];
+    const getJdData = (data) => {
+        if (!Array.isArray(data)) {
+            $.log("[比价调试] ListPriceDetail 不是数组：" +
+                (data === null ? "null" : typeof data));
+            return [];
+        }
 
-      return [
-        {
-          Name: Name,
-          Date: Date || toDate(),
-          Price: Price,
-          Difference: Difference,
-        },
-      ];
-    });
-  };
+        return data.flatMap(({ Name, Difference, Price, Date }) => {
+            const re = /历史最高|常购价/;
+            if (re.test(Name || "")) return [];
 
-  const { ListPriceDetail } = result.priceRemark;
-  return getJdData(ListPriceDetail);
+            return [{
+                Name: Name,
+                Date: Date || toDate(),
+                Price: Price,
+                Difference: Difference,
+            }];
+        });
+    };
+
+    const listPriceDetail = result?.priceRemark?.ListPriceDetail;
+
+    $.log("[比价调试] ListPriceDetail 类型：" +
+        (Array.isArray(listPriceDetail) ? "数组" :
+        listPriceDetail === null ? "null" : typeof listPriceDetail));
+
+    return getJdData(listPriceDetail);
 }
-
 
 
 const request_history_price = (id) => {
