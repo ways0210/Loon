@@ -1,5 +1,5 @@
 /*
-# 2026-12111
+# 2026-12112
 # 京东比价(弹窗通知版)
 #适用于京东App版本V13.8.2
 # 脚本修改来源 https://github.com/githubdulong/Script/blob/master/jd_price.js
@@ -338,9 +338,12 @@ const request_history_price = (id) => {
 
   // 获取历史最低价和日期
                const lowestPrice = data.priceRemark?.lowestPrice;
-               const lowestDate = data.priceRemark?.lowestDate
-              ? data.priceRemark.lowestDate.slice(0, 10)
-              : "";
+               const lowestDateRaw = data.priceRemark?.lowestDate?.slice(0, 10);
+               let lowestDate = "";
+               if (lowestDateRaw) {
+               const [y, m, d] = lowestDateRaw.split("-");
+               lowestDate = `${y}年${Number(m)}月${Number(d)}日`;
+               }
 
 // 生成简洁通知
        const message = `历史最低价：${lowestPrice}元（${lowestDate || "日期未知"}）`;
