@@ -333,21 +333,20 @@ const request_history_price = (id) => {
                     throw new Error("历史价格 result 为空");
                 }
 
-                $.log("[比价调试] 开始生成价格摘要");
-                const detail = priceSummary(data);
+    // 获取商品名称
+               const productName = data.trendData?.title || "京东商品";
 
-                $.log("[比价调试] 价格摘要生成成功");
-                const lower = lowerMsgs(data);
+  // 获取历史最低价和日期
+               const lowestPrice = data.priceRemark?.lowestPrice;
+               const lowestDate = data.priceRemark?.lowestDate
+              ? data.priceRemark.lowestDate.slice(0, 10)
+              : "";
 
-                $.log("[比价调试] 历史低价信息生成成功");
+// 生成简洁通知
+              const message = `历史最低 ¥${lowestPrice}`;
+              const detail = lowestDate || "日期未知";
 
-                const tip = (data.priceRemark?.Tip || "") + "(仅供参考)";
-                const message = `${lower} ${tip}`;
-
-                $.log("[比价调试] 准备显示比价弹窗");
-                $.msg(data.trendData?.title || "京东比价", message, detail);
-
-                $.log("[比价调试] 弹窗调用完成");
+              $.msg(productName, message, detail);
 
             } else if (data.ok === 0 && data.msg) {
                 $.log("[比价调试] 慢慢买返回提示：" + data.msg);
