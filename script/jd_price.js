@@ -29,37 +29,81 @@ var match = url.match(regex);
 
 intCryptoJS();
 
-const $http = (op, t = 4) => {
-    const { promise, resolve, reject } = Promise.withResolvers();
-    const HTTPError = (e, req, res) =>
-      Object.assign(new Error(e), {
-        name: "HTTPError",
-        request: req,
-        response: res,
-      });
-  
-    const handleRes = ({ bodyBytes, ...res }) => {
-      res.status ??= res.statusCode;
-      res.json = () => JSON.parse(res.body);
-      if (res.headers?.["binary-mode"] && bodyBytes)
-        res.body = new Uint8Array(bodyBytes);
-  
-      res.error || res.status < 200 || res.status > 307
-        ? reject(HTTPError(res.error, op, res))
-        : resolve(res);
-    };
-  
-    const timer = setTimeout(
-      () => reject(HTTPError("timeout", op)),
-      op.$timeout ?? t * 1000
-    );
-    this.$httpClient?.[op.method || "get"](op, (error, resp, body) => {
-      handleRes({ error, ...resp, body });
+
+const $http = (op, t = 15) => {
+    return new Promise((resolve, reject) => {
+        const method = (op.method || "get").toLowerCase();
+        const client = typeof $httpClient !== "undefined" ? $httpClient : null;
+
+        if (!client || typeof client[method] !== "function") {
+            reject(new Error("Loon $httpClient 不可用，或不支持请求方法：" + method));
+            return;
+        }
+
+        const options = {
+            url: op.url,
+            headers: op.headers || {},
+            body: op.body
+        };
+
+        let finished = false;
+
+        const timer = setTimeout(() => {
+            if (finished) return;
+            finished = true;
+            reject(new Error("请求超时：" + op.url));
+        }, (op.$timeout || t) * 1000);
+
+        $.log("[比价调试] 发起请求：" + method.toUpperCase());
+        $.log("[比价调试] 请求地址：" + op.url);
+
+        try {
+            client[method](options, (error, response, body) => {
+                if (finished) return;
+                finished = true;
+                clearTimeout(timer);
+
+                if (error) {
+                    $.log("[比价调试] 请求失败：" + String(error));
+                    reject(new Error("HTTP请求失败：" + String(error)));
+                    return;
+                }
+
+                response = response || {};
+
+                const status = response.statusCode || response.status || 0;
+                const resultBody = body !== undefined
+                    ? body
+                    : (response.body || "");
+
+                $.log("[比价调试] HTTP状态：" + status);
+                $.log("[比价调试] 返回长度：" + String(resultBody).length);
+
+                if (status && (status < 200 || status >= 400)) {
+                    $.log("[比价调试] 返回内容：" + String(resultBody).slice(0, 500));
+                    reject(new Error("HTTP状态异常：" + status));
+                    return;
+                }
+
+                resolve({
+                    ...response,
+                    status,
+                    body: resultBody,
+                    json: function () {
+                        return JSON.parse(resultBody);
+                    }
+                });
+            });
+        } catch (e) {
+            if (!finished) {
+                finished = true;
+                clearTimeout(timer);
+                reject(e);
+            }
+        }
     });
-    this.$task?.fetch({ url: op, ...op }).then(handleRes, handleRes);
-  
-    return promise.finally(() => clearTimeout(timer));
-  };
+};
+
   
 
 if (url.indexOf(path) != -1) {
@@ -141,85 +185,124 @@ function historySummary(result) {
 }
 
 
+
 const request_history_price = (id) => {
     const getmmCK = getck();
-  
+
+    if (!getmmCK) {
+        throw new Error("未获取到慢慢买设备ID");
+    }
+
+    $.log("[比价调试] CK读取成功");
+    $.log("[比价调试] 当前商品SKU：" + id);
+
     const buildMultipart = (fields) => {
-      const boundary =
-        "----WebKitFormBoundary" + Math.random().toString(36).substr(2);
-      let body = "";
-  
-      for (const [name, value] of Object.entries(fields)) {
-        body += `--${boundary}\r\n`;
-        body += `Content-Disposition: form-data; name="${name}"\r\n\r\n`;
-        body += `${value}\r\n`;
-      }
-      body += `--${boundary}--\r\n`;
-  
-      return { body, boundary };
+        const boundary =
+            "----WebKitFormBoundary" + Math.random().toString(36).substr(2);
+
+        let body = "";
+
+        for (const [name, value] of Object.entries(fields)) {
+            body += `--${boundary}\r\n`;
+            body += `Content-Disposition: form-data; name="${name}"\r\n\r\n`;
+            body += `${value}\r\n`;
+        }
+
+        body += `--${boundary}--\r\n`;
+
+        return { body, boundary };
     };
-  
+
     const shareBody = {
-      methodName: "trendJava",
-      spbh: `1|${id}`,
-      url: `https://item.jd.com/${id}.html`,
-      t: Date.now().toString(),
-      c_appver: "4.8.3.1",
-      c_mmbDevId: getmmCK,
+        methodName: "trendJava",
+        spbh: `1|${id}`,
+        url: `https://item.jd.com/${id}.html`,
+        t: Date.now().toString(),
+        c_appver: "4.8.3.1",
+        c_mmbDevId: getmmCK,
     };
-  
+
     shareBody.token = md5(
-      encodeURIComponent(
-        "3E41D1331F5DDAFCD0A38FE2D52FF66F" +
-          jsonToCustomString(shareBody) +
-          "3E41D1331F5DDAFCD0A38FE2D52FF66F"
-      )
+        encodeURIComponent(
+            "3E41D1331F5DDAFCD0A38FE2D52FF66F" +
+            jsonToCustomString(shareBody) +
+            "3E41D1331F5DDAFCD0A38FE2D52FF66F"
+        )
     ).toUpperCase();
-  
+
     const headers = {
-      "Content-Type": "application/x-www-form-urlencoded; charset=utf-8",
-      "User-Agent":
-        "Mozilla/5.0 (iPhone; CPU iPhone OS 13_1_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 - mmbWebBrowse - ios",
+        "Content-Type": "application/x-www-form-urlencoded; charset=utf-8",
+        "User-Agent":
+            "Mozilla/5.0 (iPhone; CPU iPhone OS 13_1_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 - mmbWebBrowse - ios",
     };
-  
+
     const reqShare = {
-      method: "post",
-      url: "https://apapia-history-weblogic.manmanbuy.com/app/share",
-      headers,
-      body: jsonToQueryString(shareBody),
+        method: "post",
+        url: "https://apapia-history-weblogic.manmanbuy.com/app/share",
+        headers,
+        body: jsonToQueryString(shareBody),
     };
-  
+
+    $.log("[比价调试] 第一步：请求慢慢买分享接口");
+
     return $http(reqShare)
-      .then((res) => {
-        const { msg, code, data } = res.json();
-        if (code !== 2000) throw new Error(msg);
-        if (!data) throw new Error(`${reqShare.url}: 无效数据`);
-  
-        return new URL(data).searchParams;
-      })
-      .then((params) => {
-        const fields = {
-          shareId: params.get("shareId"),
-          sign: params.get("sign"),
-          spbh: params.get("spbh"),
-          url: params.get("url"),
-        };
-  
-        const { body, boundary } = buildMultipart(fields);
-  
-        const reqTrendData = {
-          method: "post",
-          url: "https://apapia-history-weblogic.manmanbuy.com/h5/share/trendData",
-          headers: {
-            "content-type": `multipart/form-data; boundary=${boundary}`,
-          },
-          body,
-        };
-  
-        return $http(reqTrendData);
-      })
-      .then((res) => res.json());
-}
+        .then((res) => {
+            $.log("[比价调试] 分享接口响应成功");
+
+            const { msg, code, data } = res.json();
+
+            $.log("[比价调试] 分享接口业务码：" + code);
+
+            if (code !== 2000) {
+                throw new Error("慢慢买分享接口：" + msg);
+            }
+
+            if (!data) {
+                throw new Error("慢慢买分享接口没有返回数据");
+            }
+
+            return new URL(data).searchParams;
+        })
+        .then((params) => {
+            $.log("[比价调试] 第二步：取得分享参数");
+
+            const fields = {
+                shareId: params.get("shareId"),
+                sign: params.get("sign"),
+                spbh: params.get("spbh"),
+                url: params.get("url"),
+            };
+
+            if (!fields.shareId || !fields.sign) {
+                throw new Error("分享参数不完整");
+            }
+
+            const { body, boundary } = buildMultipart(fields);
+
+            const reqTrendData = {
+                method: "post",
+                url: "https://apapia-history-weblogic.manmanbuy.com/h5/share/trendData",
+                headers: {
+                    "content-type": `multipart/form-data; boundary=${boundary}`,
+                },
+                body,
+            };
+
+            $.log("[比价调试] 第三步：请求历史价格接口");
+
+            return $http(reqTrendData);
+        })
+        .then((res) => {
+            $.log("[比价调试] 历史价格接口响应成功");
+
+            const data = res.json();
+
+            $.log("[比价调试] 历史价格业务状态：" + data.ok);
+
+            return data;
+        });
+};
+
 
 (async () => {
   try {
